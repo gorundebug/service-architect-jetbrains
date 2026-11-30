@@ -1,9 +1,9 @@
 # Service Architect for JetBrains IDEs
 
-Release 0.1.43 targets GoLand 2026.3.0.1 (minimum IDE build 263).
+Release 0.1.44 targets GoLand 2026.3.0.1 (minimum IDE build 263).
 Docker builds use Gradle 9.7 with JDK 25 and an explicit bundled JCEF dependency.
-The plugin includes Designer 0.1.32 and managed CLI environment 0.1.27;
-rejected cached routes are suppressed in canvas, SVG and hit testing. An explicitly configured external CLI must be updated separately.
+The plugin includes Designer 0.1.33 and managed CLI environment 0.1.27;
+numeric VisNetwork node IDs resolve to visible pipeline routing obstacles. An explicitly configured external CLI must be updated separately.
 
 ## Message brokers
 
