@@ -1,8 +1,8 @@
 # Service Architect for JetBrains IDEs
 
-Release 0.1.45 targets GoLand 2026.3.0.1 (minimum IDE build 263).
+Release 0.1.46 targets GoLand 2026.3.0.1 (minimum IDE build 263).
 Docker builds use Gradle 9.7 with JDK 25 and an explicit bundled JCEF dependency.
-The plugin includes Designer 0.1.34 and managed CLI environment 0.1.27;
+The plugin includes Designer 0.1.34 and managed CLI environment 0.1.28;
 Routes keep more space around pipeline frames and prefer separate corridors. An explicitly configured external CLI must be updated separately.
 
 ## Message brokers
@@ -155,7 +155,7 @@ directory. Use a project environment for projects with additional Python depende
 Clear the override to return to automatic selection.
 
 The private environment is versioned under the IDE system directory:
-`service-architect/cli/0.1.27`. An interrupted installation is not considered ready.
+`service-architect/cli/0.1.28`. An interrupted installation is not considered ready.
 The plugin executes Python when refreshing, navigating or running CLI actions,
 and blocks these actions while the IDE project is untrusted.
 The embedded viewer requires JCEF (bundled with standard JetBrains IDE builds).
@@ -189,6 +189,18 @@ Python model and saved Go sources, including
 makers, helpers and interface calls. Purple dashed links show possible calls;
 select a link to inspect its source chain. Shared functions can link multiple
 business nodes; calls without a business ancestor are omitted.
+
+A model function runs as the instance its own maker builds, so the SubStreams
+injected there decide what it can reach: implementations shared through a Go
+type alias, run through an embedded type, or instantiated from a generic are
+attributed per model function. A maker's own calls and the handles it captures
+are both followed; each link reports `precision`, `instance` for an injection
+seen in that maker and `possible` where only the shared Go type could be
+resolved, and `gaps` explains the latter per function. A call the instance
+cannot receive is refuted instead of drawn, but only when the whole injection
+was followed: a maker that passes a capability holding the SubStream, rather
+than the SubStream itself, refutes nothing and stays `possible`. Refuted calls
+stay in `excluded` as evidence.
 
 Save files first. Edits do not invalidate or rebuild the overlay: it stays until
 Refresh or explicit hiding. No code/configuration watchers are registered for
