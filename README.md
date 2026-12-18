@@ -1,9 +1,10 @@
 # Service Architect for JetBrains IDEs
 
-Release 0.1.47 targets GoLand 2026.3.0.1 (minimum IDE build 263).
+Release 0.1.48 targets GoLand 2026.3.0.1 (minimum IDE build 263).
 Docker builds use Gradle 9.7 with JDK 25 and an explicit bundled JCEF dependency.
-The plugin includes Designer 0.1.34 and managed CLI environment 0.1.29;
-Routes keep more space around pipeline frames and prefer separate corridors. An explicitly configured external CLI must be updated separately.
+The plugin includes Designer 0.1.35 and managed CLI environment 0.1.30.
+Refresh displays the model and possible calls together. The CLI includes the
+architecture rule and task verification guidance.
 
 ## Message brokers
 
@@ -155,7 +156,7 @@ directory. Use a project environment for projects with additional Python depende
 Clear the override to return to automatic selection.
 
 The private environment is versioned under the IDE system directory:
-`service-architect/cli/0.1.29`. An interrupted installation is not considered ready.
+`service-architect/cli/0.1.30`. An interrupted installation is not considered ready.
 The plugin executes Python when refreshing, navigating or running CLI actions,
 and blocks these actions while the IDE project is untrusted.
 The embedded viewer requires JCEF (bundled with standard JetBrains IDE builds).
@@ -183,8 +184,9 @@ Do not edit the packaged bundles directly.
 
 ## SubStream calls from code (Go)
 
-Only clicking **Refresh graph & calls** analyzes all Go services with SubStreams, after displaying
-the model. Opening the graph does not start call analysis. Analysis uses the
+Only clicking **Refresh graph & calls** analyzes all Go services with SubStreams.
+The previous graph stays visible while the model and calls are prepared in the background.
+The refreshed model and its call results are displayed together. Opening the graph does not start call analysis. Analysis uses the
 Python model and saved Go sources, including
 makers, helpers and interface calls. Purple dashed links show possible calls;
 select a link to inspect its source chain. Shared functions can link multiple

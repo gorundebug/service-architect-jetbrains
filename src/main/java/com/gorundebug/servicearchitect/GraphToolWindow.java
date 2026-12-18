@@ -8,6 +8,7 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileChooser.FileChooser;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
@@ -57,7 +58,6 @@ import java.util.function.Consumer;
 final class GraphToolWindow implements Disposable {
     static final com.intellij.openapi.util.Key<GraphToolWindow> INSTANCE = com.intellij.openapi.util.Key.create("serviceArchitect.graph");
     private EditorGraphNavigation editorNavigation;
-    private SubstreamCalls substreamCalls;
     private volatile String markerOutput = "";
     private final java.util.Map<com.intellij.psi.PsiFile, Boolean> markerFiles =
         java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
@@ -182,13 +182,6 @@ final class GraphToolWindow implements Disposable {
             return;
         }
         browser = new JBCefBrowser();
-        substreamCalls = new SubstreamCalls(() -> implementationSnapshot, result -> {
-            if (!disposed && snapshotRevision.equals(result.get("revision").getAsString()))
-                browser.getCefBrowser().executeJavaScript(
-                    "window.dispatchEvent(new CustomEvent('service-architect:code-calls',{detail:" + result + "}));",
-                    browser.getCefBrowser().getURL(), 0);
-        });
-        com.intellij.openapi.util.Disposer.register(this, substreamCalls);
         editorNavigation = new EditorGraphNavigation(project, () -> selectedRoot, () -> implementationSnapshot,
             () -> outputDirectory.getText(), event -> {
                 if (disposed || !snapshotRevision.equals(event.get("revision").getAsString())) return;
@@ -640,7 +633,6 @@ final class GraphToolWindow implements Disposable {
     private void refresh() { refresh(false); }
 
     private void refresh(boolean analyzeCalls) {
-        if (substreamCalls != null) substreamCalls.invalidate();
         if (disposed || setupRunning) return;
         if (selectedRoot == null) {
             generation.incrementAndGet();
@@ -657,10 +649,13 @@ final class GraphToolWindow implements Disposable {
         }
         long current = generation.incrementAndGet();
         snapshotRevision = "";
+        Path root = selectedRoot;
+        String output = outputDirectory.getText();
+        boolean unsaved = analyzeCalls && FileDocumentManager.getInstance().getUnsavedDocuments().length > 0;
+        cliStatus.setText(analyzeCalls ? "Refreshing graph and analyzing saved Go sources…" : "Refreshing graph…");
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             JsonObject result;
             try {
-                Path root = root();
                 result = invoke(root, List.of("ide-snapshot", "--project", root.toString()));
             } catch (CliEnvironment.MissingCliException error) {
                 ApplicationManager.getApplication().invokeLater(() -> {
@@ -675,6 +670,9 @@ final class GraphToolWindow implements Disposable {
             JsonObject response = result;
             JsonObject snapshot = response.has("snapshot") && response.get("snapshot").isJsonObject()
                 ? response.getAsJsonObject("snapshot") : null;
+            if (disposed || current != generation.get()) return;
+            JsonObject calls = snapshot != null && analyzeCalls
+                ? SubstreamCalls.analyze(root, output, snapshot, unsaved, this::invoke) : null;
             ApplicationManager.getApplication().invokeLater(() -> {
                 if (!disposed && browser != null && current == generation.get()) {
                     if (snapshot != null) {
@@ -683,12 +681,12 @@ final class GraphToolWindow implements Disposable {
                         snapshotRevision = snapshot.get("revision").getAsString();
                         implementationSnapshot = snapshot;
                         restartMarkers();
-                        editorNavigation.refresh();
-                        browser.getCefBrowser().executeJavaScript(
-                            "window.dispatchEvent(new CustomEvent('service-architect:snapshot',{detail:" + snapshot + "}));",
+                        // Deliver calls in the same JavaScript turn as the snapshot, before rendering completes.
+                        browser.getCefBrowser().executeJavaScript(snapshotScript(snapshot, calls),
                             browser.getCefBrowser().getURL(), 0);
-                        if (analyzeCalls) substreamCalls.run(root(), outputDirectory.getText(), snapshot, this::invoke);
+                        editorNavigation.refresh();
                     } else {
+                        cliStatus.setText(" ");
                         Messages.showErrorDialog(project,
                             response.has("message") ? response.get("message").getAsString() : "Cannot export Python graph",
                             "Service Architect");
@@ -696,6 +694,14 @@ final class GraphToolWindow implements Disposable {
                 }
             });
         });
+    }
+
+    static String snapshotScript(JsonObject snapshot, JsonObject calls) {
+        String script = "window.dispatchEvent(new CustomEvent('service-architect:snapshot',{detail:" + snapshot + "}));";
+        if (calls != null) {
+            script += "window.dispatchEvent(new CustomEvent('service-architect:code-calls',{detail:" + calls + "}));";
+        }
+        return script;
     }
 
     private void navigate(String request) {
