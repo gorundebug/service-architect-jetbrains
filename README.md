@@ -1,10 +1,10 @@
 # Service Architect for JetBrains IDEs
 
-Release 0.1.49 targets GoLand 2026.3.0.1 (minimum IDE build 263).
+Release 0.1.50 targets GoLand 2026.3.0.1 (minimum IDE build 263).
 Docker builds use Gradle 9.7 with JDK 25 and an explicit bundled JCEF dependency.
-The plugin includes Designer 0.1.36 and managed CLI environment 0.1.31.
-Refresh displays the model and possible calls together. The CLI includes the
-architecture rule and task verification guidance.
+The plugin includes Designer 0.1.37 and managed CLI environment 0.1.32.
+The Designer displays optional Process visual styles. The managed CLI supports
+the typed visualStyle model and authored intent guidance.
 
 ## Message brokers
 
@@ -156,7 +156,7 @@ directory. Use a project environment for projects with additional Python depende
 Clear the override to return to automatic selection.
 
 The private environment is versioned under the IDE system directory:
-`service-architect/cli/0.1.31`. An interrupted installation is not considered ready.
+`service-architect/cli/0.1.32`. An interrupted installation is not considered ready.
 The plugin executes Python when refreshing, navigating or running CLI actions,
 and blocks these actions while the IDE project is untrusted.
 The embedded viewer requires JCEF (bundled with standard JetBrains IDE builds).
