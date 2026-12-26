@@ -17,7 +17,6 @@ dependencies {
     intellijPlatform {
         val localIde = providers.gradleProperty("localIde").orNull
         if (localIde != null) local(localIde) else goland("2026.3.0.1")
-        bundledPlugin("org.jetbrains.plugins.go")
         bundledPlugin("com.intellij.modules.jcef")
     }
 }

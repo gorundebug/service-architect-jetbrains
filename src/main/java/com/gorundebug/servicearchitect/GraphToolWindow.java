@@ -8,7 +8,6 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
-import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileChooser.FileChooser;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
@@ -96,11 +95,11 @@ final class GraphToolWindow implements Disposable {
         projects.setToolTipText("Directory containing the selected .service-architect/project.yaml");
         refreshProjects();
         toolbar.add(projects, BorderLayout.CENTER);
-        JButton refresh = new JButton("Refresh graph & calls");
-        refresh.setToolTipText("Reload the Python model and find SubStream calls in saved Go code. Analysis runs in the background only when you refresh.");
+        JButton refresh = new JButton("Refresh graph");
+        refresh.setToolTipText("Reload the Python model");
         refresh.addActionListener(event -> {
             refreshProjects();
-            refresh(true);
+            refresh();
         });
         JPanel projectActions = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         JButton create = new JButton("Create Project");
@@ -201,7 +200,7 @@ final class GraphToolWindow implements Disposable {
         readyQuery = JBCefJSQuery.create((JBCefBrowserBase) browser);
         navigateQuery = JBCefJSQuery.create((JBCefBrowserBase) browser);
         readyQuery.addHandler(request -> {
-            ApplicationManager.getApplication().invokeLater(() -> refresh("refresh".equals(request)));
+            ApplicationManager.getApplication().invokeLater(this::refresh);
             return null;
         });
         navigateQuery.addHandler(request -> {
@@ -493,17 +492,11 @@ final class GraphToolWindow implements Disposable {
         builder.command().add(command(root));
         builder.command().addAll(args);
         builder.directory(root.toFile());
-        if (args.getFirst().equals("ide-substream-calls")) {
-            int outputIndex = args.indexOf("--output-dir");
-            Path generatedRoot = outputIndex < 0 ? root : root.resolve(args.get(outputIndex + 1)).normalize();
-            GoToolchainEnvironment.configure(project, generatedRoot, builder.environment());
-        }
         Process process = builder.start();
         CompletableFuture<String> stdout = CompletableFuture.supplyAsync(() -> read(process.getInputStream()));
         CompletableFuture<String> stderr = CompletableFuture.supplyAsync(() ->
             onProgress == null ? read(process.getErrorStream()) : readProgress(process.getErrorStream(), onProgress));
-        long timeout = args.get(0).equals("ide-generate") ? Duration.ofMinutes(45).toMillis()
-            : args.get(0).equals("ide-substream-calls") ? Duration.ofMinutes(5).toMillis() : Duration.ofSeconds(60).toMillis();
+        long timeout = args.get(0).equals("ide-generate") ? Duration.ofMinutes(45).toMillis() : Duration.ofSeconds(60).toMillis();
         if (!process.waitFor(timeout, TimeUnit.MILLISECONDS)) {
             process.descendants().forEach(ProcessHandle::destroyForcibly);
             process.destroyForcibly();
@@ -630,9 +623,7 @@ final class GraphToolWindow implements Disposable {
         });
     }
 
-    private void refresh() { refresh(false); }
-
-    private void refresh(boolean analyzeCalls) {
+    private void refresh() {
         if (disposed || setupRunning) return;
         if (selectedRoot == null) {
             generation.incrementAndGet();
@@ -650,9 +641,7 @@ final class GraphToolWindow implements Disposable {
         long current = generation.incrementAndGet();
         snapshotRevision = "";
         Path root = selectedRoot;
-        String output = outputDirectory.getText();
-        boolean unsaved = analyzeCalls && FileDocumentManager.getInstance().getUnsavedDocuments().length > 0;
-        cliStatus.setText(analyzeCalls ? "Refreshing graph and analyzing saved Go sources…" : "Refreshing graph…");
+        cliStatus.setText("Refreshing graph…");
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             JsonObject result;
             try {
@@ -671,8 +660,6 @@ final class GraphToolWindow implements Disposable {
             JsonObject snapshot = response.has("snapshot") && response.get("snapshot").isJsonObject()
                 ? response.getAsJsonObject("snapshot") : null;
             if (disposed || current != generation.get()) return;
-            JsonObject calls = snapshot != null && analyzeCalls
-                ? SubstreamCalls.analyze(root, output, snapshot, unsaved, this::invoke) : null;
             ApplicationManager.getApplication().invokeLater(() -> {
                 if (!disposed && browser != null && current == generation.get()) {
                     if (snapshot != null) {
@@ -681,8 +668,7 @@ final class GraphToolWindow implements Disposable {
                         snapshotRevision = snapshot.get("revision").getAsString();
                         implementationSnapshot = snapshot;
                         restartMarkers();
-                        // Deliver calls in the same JavaScript turn as the snapshot, before rendering completes.
-                        browser.getCefBrowser().executeJavaScript(snapshotScript(snapshot, calls),
+                        browser.getCefBrowser().executeJavaScript(snapshotScript(snapshot),
                             browser.getCefBrowser().getURL(), 0);
                         editorNavigation.refresh();
                     } else {
@@ -696,12 +682,8 @@ final class GraphToolWindow implements Disposable {
         });
     }
 
-    static String snapshotScript(JsonObject snapshot, JsonObject calls) {
-        String script = "window.dispatchEvent(new CustomEvent('service-architect:snapshot',{detail:" + snapshot + "}));";
-        if (calls != null) {
-            script += "window.dispatchEvent(new CustomEvent('service-architect:code-calls',{detail:" + calls + "}));";
-        }
-        return script;
+    static String snapshotScript(JsonObject snapshot) {
+        return "window.dispatchEvent(new CustomEvent('service-architect:snapshot',{detail:" + snapshot + "}));";
     }
 
     private void navigate(String request) {
