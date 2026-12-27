@@ -1,8 +1,8 @@
 # Service Architect for JetBrains IDEs
 
-Release 0.1.62 targets GoLand 2026.3.0.1 (minimum IDE build 263).
+Release 0.1.63 targets GoLand 2026.3.0.1 (minimum IDE build 263).
 Docker builds use Gradle 9.7 with JDK 25 and an explicit bundled JCEF dependency.
-The plugin includes Designer 0.1.42 and managed CLI environment 0.1.44.
+The plugin includes Designer 0.1.43 and managed CLI environment 0.1.44.
 The managed CLI includes browser sign-in, the review queue, refreshed architecture rule catalog,
 and canonical model validation.
 
