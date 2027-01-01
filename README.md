@@ -2,7 +2,7 @@
 
 Release 0.1.68 targets GoLand 2026.3.0.1 (minimum IDE build 263).
 Docker builds use Gradle 9.7 with JDK 25 and an explicit bundled JCEF dependency.
-The plugin includes Designer 0.1.45 with CallGroup support across all six SDKs and managed CLI environment 0.1.49.
+The plugin includes Designer 0.1.46 with CallGroup support across all six SDKs and compact graph display settings and managed CLI environment 0.1.49.
 The managed CLI includes browser sign-in, the review queue, refreshed architecture rule catalog,
 and canonical model validation.
 
