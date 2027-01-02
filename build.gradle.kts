@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.gorundebug.servicearchitect"
-version = "0.1.70"
+version = "0.1.71"
 
 repositories {
     mavenCentral()
